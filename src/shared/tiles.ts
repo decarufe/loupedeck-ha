@@ -73,6 +73,11 @@ export function inferKind(e: EntityInfo, slot: SlotType, current: Tile | null): 
 export function placeOnTile(e: EntityInfo, slot: SlotType, current: Tile | null): { ok: true; tile: Tile } | { ok: false; reason: string } {
   const kind = inferKind(e, slot, current)
   if (!kind) {
+    // Un store sur une bande : dire pourquoi il est refusé plutôt qu'un message générique.
+    if (slot === 'strip' && e.domain === 'cover') {
+      const r = canPlace('cover', e)
+      if (!r.ok) return { ok: false, reason: r.reason }
+    }
     const where = slot === 'key' ? 'une touche centrale' : 'une bande latérale'
     return { ok: false, reason: `${e.name} ne peut pas aller sur ${where}.` }
   }

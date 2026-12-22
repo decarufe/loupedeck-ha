@@ -60,6 +60,8 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
   let clockTimer: ReturnType<typeof setInterval> | null = null
   const history = new HistoryCache(d.ha, now)
   const press = new PressTracker()
+  /** Dernière position demandée à la molette, par store : un store lent n'a pas fini d'y aller quand on retourne la molette. */
+  const coverTargets = new Map<string, number>()
 
   const stripTile = (knob: KnobId) => cfg.strips[knob]
   const slotAt = (t: TapTarget): Tile | null =>
@@ -148,6 +150,7 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
 
   function run(tile: Tile | null): void {
     if (!tile || tile.kind === 'clock' || !tile.entityId) return
+    if (tile.kind === 'cover') coverTargets.delete(tile.entityId)
     if (tile.kind === 'toggle' || tile.kind === 'dimmer' || tile.kind === 'cover') d.actions.toggle(tile.entityId)
     else if (tile.kind === 'action') d.actions.run(tile.entityId)
   }
@@ -190,8 +193,14 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
         case 'knobTurn': {
           const tile = stripTile(e.knob as KnobId)
           if (tile?.kind === 'cover' && tile.entityId) {
-            const current = d.actions.overlay(tile.entityId).positionPct ?? coverPct(d.ha.entities()[tile.entityId])
-            d.actions.setCoverPosition(tile.entityId, current + e.delta * COVER_STEP_PCT)
+            const ent = d.ha.entities()[tile.entityId]
+            const moving = ent?.state === 'opening' || ent?.state === 'closing'
+            const current = d.actions.overlay(tile.entityId).positionPct
+              ?? (moving ? coverTargets.get(tile.entityId) : undefined)
+              ?? coverPct(ent)
+            const next = Math.min(100, Math.max(0, current + e.delta * COVER_STEP_PCT))
+            coverTargets.set(tile.entityId, next)
+            d.actions.setCoverPosition(tile.entityId, next)
             return
           }
           if (tile?.kind !== 'dimmer' || !tile.entityId) return
@@ -218,6 +227,7 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
       unsubs = []
       history.stop()
       press.clear()
+      coverTargets.clear()
       if (clockTimer) clearInterval(clockTimer)
       clockTimer = null
     },

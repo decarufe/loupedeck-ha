@@ -56,6 +56,16 @@ describe('glisser-déposer et emplacements', () => {
     expect(w.text()).toContain('position ±10 %')
   })
 
+  it('store_without_position_says_why', async () => {
+    const m = mockFetch(publicConfig(), { entities: [...entities(), entity('cover.volet', { name: 'Volet', positionable: false })] })
+    const w = await mountEditor()
+    await flushPromises()
+    await w.get('.dimmer-slot[data-knob=knobTL]').trigger('drop', drop('cover.volet'))
+    await flushPromises()
+    expect(state.error).toBe('Ce store ne règle pas sa position.')
+    expect(m.puts()).toHaveLength(0)
+  })
+
   it('store_on_key_is_refused', async () => {
     const m = mockFetch(publicConfig(), { entities: [...entities(), entity('cover.store', { name: 'Store', positionable: true })] })
     const w = await mountEditor()
