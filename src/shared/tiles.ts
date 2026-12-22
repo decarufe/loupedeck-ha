@@ -11,6 +11,7 @@ export const TILE_KIND_LABELS: Record<TileKind, { name: string; desc: string; ic
   graph: { name: 'Graphique', desc: 'Courbe d’un capteur numérique', icon: 'mdi:chart-line' },
   clock: { name: 'Date et heure', desc: 'Horloge du PC, sans entité', icon: 'mdi:clock-outline' },
   dimmer: { name: 'Gradateur', desc: 'Intensité réglée par la molette', icon: 'mdi:brightness-6' },
+  cover: { name: 'Store', desc: 'Position d’un store réglée par la molette', icon: 'mdi:roller-shade' },
 }
 
 export const fitsSlot = (kind: TileKind, slot: SlotType): boolean => TILE_SLOTS[kind].includes(slot)
@@ -23,6 +24,7 @@ export const TILE_NEEDS: Partial<Record<TileKind, string>> = {
   value: 'un capteur',
   graph: 'un capteur numérique',
   dimmer: 'une lumière gradable',
+  cover: 'un store réglable',
 }
 
 /** Textes et couleurs par défaut d'une touche État, selon la classe du capteur. */
@@ -50,17 +52,19 @@ export function newTile(kind: TileKind, entity?: EntityInfo | null): Tile {
     case 'value': return { kind, entityId, template: entity?.unit ? '{valeur} {unité}' : '{valeur}', decimals: entity?.unit === '°C' ? 1 : 0 }
     case 'graph': return { kind, entityId, period: '6h', style: 'area', showMinMax: false, decimals: 0 }
     case 'clock': return { kind, format: 'time-date' }
+    case 'cover': return { kind, entityId }
   }
 }
 
 /**
  * Type de touche deviné pour une entité déposée sur un emplacement : on garde le type actuel s'il accepte l'entité,
- * sinon porte → État, scène → Action, lumière gradable sur une bande → Gradateur, etc. `null` si rien ne convient.
+ * sinon porte → État, scène → Action, lumière gradable sur une bande → Gradateur, store sur une bande → Store, etc. `null` si rien ne convient.
  */
 export function inferKind(e: EntityInfo, slot: SlotType, current: Tile | null): TileKind | null {
   const accepts = (k: TileKind) => k !== 'clock' && fitsSlot(k, slot) && canPlace(k, e).ok
   if (current && accepts(current.kind)) return current.kind
   if (slot === 'strip' && accepts('dimmer')) return 'dimmer'
+  if (slot === 'strip' && accepts('cover')) return 'cover'
   for (const k of ['toggle', 'action', 'state', 'value'] as const) if (accepts(k)) return k
   return null
 }
