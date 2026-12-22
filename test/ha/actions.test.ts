@@ -143,6 +143,30 @@ describe('Actions', () => {
     expect(ha.calls[1]).toMatchObject({ service: 'turn_off' })
   })
 
+  it('cover_position_throttled', () => {
+    actions.setCoverPosition('cover.a', 10)
+    vi.advanceTimersByTime(50); actions.setCoverPosition('cover.a', 20)
+    vi.advanceTimersByTime(50); actions.setCoverPosition('cover.a', 40)
+    expect(ha.calls).toHaveLength(1)
+    expect(ha.calls[0]).toMatchObject({ domain: 'cover', service: 'set_cover_position', data: { position: 10 }, target: { entity_id: 'cover.a' } })
+    expect(actions.overlay('cover.a').positionPct).toBe(40)
+    vi.advanceTimersByTime(100)
+    expect(ha.calls).toHaveLength(2)
+    expect(ha.calls[1]).toMatchObject({ service: 'set_cover_position', data: { position: 40 } })
+    vi.advanceTimersByTime(1500)
+    expect(actions.overlay('cover.a').positionPct).toBeUndefined()
+  })
+
+  it('cover_position bornée, arrondie, et 0 reste un réglage de position', () => {
+    actions.setCoverPosition('cover.a', 130)
+    actions.setCoverPosition('cover.b', -5)
+    actions.setCoverPosition('cover.c', 33.6)
+    expect(ha.calls.map(c => [c.service, c.data])).toEqual([
+      ['set_cover_position', { position: 100 }], ['set_cover_position', { position: 0 }], ['set_cover_position', { position: 34 }],
+    ])
+    expect(feedback).not.toHaveBeenCalled()
+  })
+
   it('temperature_throttled', () => {
     actions.setTemperature('climate.t', 19.5)
     expect(ha.calls[0]).toMatchObject({ domain: 'climate', service: 'set_temperature', data: { temperature: 19.5 }, target: { entity_id: 'climate.t' } })

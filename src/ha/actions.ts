@@ -1,7 +1,7 @@
 import { createThrottle } from '../shared/throttle.js'
 import type { HaPort } from './types.js'
 
-export interface Overlay { pending: boolean; brightnessPct?: number; temperature?: number }
+export interface Overlay { pending: boolean; brightnessPct?: number; temperature?: number; positionPct?: number }
 
 interface Deps {
   ha: HaPort
@@ -11,7 +11,7 @@ interface Deps {
   holdMs?: number
 }
 
-type Kind = 'brightness' | 'temperature'
+type Kind = 'brightness' | 'temperature' | 'position'
 
 interface PendingToggle { baseline: string | undefined; timer: ReturnType<typeof setTimeout> }
 
@@ -82,6 +82,16 @@ export class Actions {
     })(v)
   }
 
+  /** Position d'un store (0 = fermé, 100 = ouvert), envoyée à débit limité comme la gradation. */
+  setCoverPosition(entityId: string, pct: number): void {
+    if (!this.guard()) return
+    const v = Math.round(Math.min(100, Math.max(0, pct)))
+    this.hold(entityId, 'position', v)
+    this.throttle(entityId, 'position', (value) => {
+      this.send('cover', 'set_cover_position', { position: value }, entityId, { silent: true })
+    })(v)
+  }
+
   setTemperature(entityId: string, value: number): void {
     if (!this.guard()) return
     this.hold(entityId, 'temperature', value)
@@ -121,8 +131,10 @@ export class Actions {
     const o: Overlay = { pending: this.pendings.has(entityId) }
     const b = this.values.get(`${entityId}:brightness`)
     const t = this.values.get(`${entityId}:temperature`)
+    const p = this.values.get(`${entityId}:position`)
     if (b !== undefined) o.brightnessPct = b
     if (t !== undefined) o.temperature = t
+    if (p !== undefined) o.positionPct = p
     return o
   }
 
