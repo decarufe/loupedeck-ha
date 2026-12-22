@@ -44,6 +44,10 @@ const behaviour = computed(() => {
       const knob = target.value?.kind === 'strip' ? KNOB_NAMES[target.value.knob] : 'molette'
       return [`Molette (${knob}) : intensité ±5 %`, 'Appui sur la molette ou la zone : allume ou éteint']
     }
+    case 'cover': {
+      const knob = target.value?.kind === 'strip' ? KNOB_NAMES[target.value.knob] : 'molette'
+      return [`Molette (${knob}) : position ±10 %`, 'Appui sur la molette ou la zone : arrête, ouvre ou ferme']
+    }
   }
 })
 

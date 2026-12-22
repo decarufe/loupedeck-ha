@@ -258,7 +258,7 @@ function overRound(e: DragEvent, pos: number) {
 
 const tileLabel = (t: { label?: string; kind: string; entityId?: string | null } | null) => (t ? t.label ?? (t.entityId || t.kind) : null)
 const roundLabel = (i: number) => `Bouton rond ${i + 1}${buttons.value[i] ? ` — ${buttons.value[i]!.name}` : ' — vide'}`
-const knobLinked = (knob: KnobId) => custom.value?.strips[knob]?.kind === 'dimmer'
+const knobLinked = (knob: KnobId) => ['dimmer', 'cover'].includes(custom.value?.strips[knob]?.kind ?? '')
   || (selected.value?.type === 'graph' && ['knobTL', 'knobCL', 'knobTR', 'knobCR'].includes(knob))
   || (selected.value?.type === 'climate' && selected.value.setpointKnob === knob)
 </script>

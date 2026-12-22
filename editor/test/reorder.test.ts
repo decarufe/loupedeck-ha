@@ -119,6 +119,17 @@ describe('réordonner par glisser-déposer', () => {
     expect(m.puts()).toHaveLength(0)
     expect(state.error).toBe('Gradateur : seulement sur une bande latérale (molette).')
   })
+
+  it('cover_kind_is_refused_on_a_key', async () => {
+    const m = mockFetch(publicConfig())
+    const w = await mountEditor()
+    await w.get('.tab-kinds').trigger('click')
+    await w.get('.kind-row[data-kind=cover]').trigger('click')
+    await w.get('.key-slot[data-key="1"]').trigger('click')
+    await flushPromises()
+    expect(m.puts()).toHaveLength(0)
+    expect(state.error).toBe('Store : seulement sur une bande latérale (molette).')
+  })
 })
 
 describe('éditeur de touche', () => {
@@ -148,7 +159,7 @@ describe('éditeur de touche', () => {
     mockFetch()
     const w = await mountEditor()
     await w.get('.dimmer-slot[data-knob=knobCR]').trigger('click')
-    expect(w.findAll('button.new-kind').map((b) => b.attributes('data-kind'))).toEqual(['toggle', 'state', 'value', 'clock', 'dimmer'])
+    expect(w.findAll('button.new-kind').map((b) => b.attributes('data-kind'))).toEqual(['toggle', 'state', 'value', 'clock', 'dimmer', 'cover'])
     await w.get('.key-slot[data-key="0"]').trigger('click')
     expect(w.findAll('button.new-kind').map((b) => b.attributes('data-kind'))).toEqual(['toggle', 'action', 'state', 'value', 'graph', 'clock'])
   })

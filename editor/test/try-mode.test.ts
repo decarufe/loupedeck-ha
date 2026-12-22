@@ -57,6 +57,8 @@ describe('glisser : cibles et étiquette', () => {
     const w = await mountEditor()
     await flushPromises()
     expect(canDropOn({ type: 'kind', kind: 'dimmer' }, 'key:0')).toEqual({ ok: false, why: 'Gradateur : seulement sur les bandes latérales (molettes)' })
+    expect(canDropOn({ type: 'kind', kind: 'cover' }, 'key:0')).toEqual({ ok: false, why: 'Store : seulement sur les bandes latérales (molettes)' })
+    expect(canDropOn({ type: 'kind', kind: 'cover' }, 'strip:knobBL')).toEqual({ ok: true, how: 'Créer : Store' })
     expect(canDropOn({ type: 'kind', kind: 'clock' }, 'key:0')).toEqual({ ok: true, how: 'Créer : Date et heure' })
     expect(canDropOn({ type: 'strip', knob: 'knobTL' }, 'key:3')).toMatchObject({ ok: false })
     expect(canDropOn({ type: 'entity', entityId: 'weather.home' }, 'strip:knobCR')).toEqual({ ok: false, why: 'home ne peut pas aller sur une bande latérale.' })
