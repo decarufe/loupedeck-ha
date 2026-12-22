@@ -1,5 +1,5 @@
 import { OFFLINE_MESSAGE, type Forecast, type ForecastType, type HaEntity, type HaPort, type HaStatus, type HistoryPoint } from '../../src/ha/types.js'
-import { isDimmable, type EntityInfo } from '../../src/shared/placement.js'
+import { isDimmable, isPositionable, type EntityInfo } from '../../src/shared/placement.js'
 import type { GeoPoint } from '../../src/weather/openmeteo.js'
 
 // Plus petit JPEG reconnaissable (SOI + EOI) : suffisant pour les tests qui ne décodent pas l'image.
@@ -88,6 +88,7 @@ export class FakeHa implements HaPort {
       icon: e.attributes.icon ?? null,
       unit: e.attributes.unit_of_measurement ?? null,
       deviceId: e.attributes.device_id ?? null,
+      ...(e.entity_id.startsWith('cover.') ? { positionable: isPositionable(e.attributes) } : {}),
     })))
   }
 

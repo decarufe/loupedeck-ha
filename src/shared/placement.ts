@@ -11,13 +11,15 @@ export interface EntityInfo {
   deviceId?: string | null
   /** Unité de mesure (`unit_of_measurement`), si l'entité en a une. */
   unit?: string | null
+  /** Store (`cover`) dont on peut régler la position ; absent pour les autres domaines. */
+  positionable?: boolean
 }
 
 /**
  * `key` = ancienne touche Lumières (équivaut à `toggle`). Les types de touche d'une page Bouton custom
- * (`toggle`, `action`, `state`, `value`, `graph`, `dimmer`) et l'entité d'une page (`climate`, `weather`, `camera`, `graph`).
+ * (`toggle`, `action`, `state`, `value`, `graph`, `dimmer`, `cover`) et l'entité d'une page (`climate`, `weather`, `camera`, `graph`).
  */
-export type SlotKind = 'key' | 'toggle' | 'action' | 'state' | 'value' | 'graph' | 'dimmer' | 'climate' | 'sensor' | 'weather' | 'camera' | 'alert'
+export type SlotKind = 'key' | 'toggle' | 'action' | 'state' | 'value' | 'graph' | 'dimmer' | 'cover' | 'climate' | 'sensor' | 'weather' | 'camera' | 'alert'
 
 /** Un capteur est numérique s'il a une unité ou si son état se lit comme un nombre. */
 export function isNumeric(e: EntityInfo): boolean {
@@ -31,6 +33,12 @@ export function isDimmable(attributes: Record<string, unknown>): boolean {
     return modes.some(m => m !== 'onoff' && m !== 'unknown')
   }
   return typeof attributes.brightness === 'number'
+}
+
+/** Un store règle sa position s'il annonce SET_POSITION (bit 4 de `supported_features`). */
+export function isPositionable(attributes: Record<string, unknown>): boolean {
+  const f = attributes.supported_features
+  return typeof f === 'number' && (f & 4) !== 0
 }
 
 export function canPlace(kind: SlotKind, e: EntityInfo): { ok: true } | { ok: false; reason: string } {
@@ -51,6 +59,9 @@ export function canPlace(kind: SlotKind, e: EntityInfo): { ok: true } | { ok: fa
     case 'dimmer':
       if (e.domain !== 'light') return no('Une molette accepte seulement une lumière.')
       return e.dimmable ? ok : no("Cette lumière n'est pas gradable : placez-la sur une touche centrale.")
+    case 'cover':
+      if (e.domain !== 'cover') return no('Un store accepte seulement une entité cover.')
+      return e.positionable ? ok : no('Ce store ne règle pas sa position.')
     case 'climate':
       return e.domain === 'climate' ? ok : no('Ce tableau accepte seulement un thermostat (climate).')
     case 'sensor':

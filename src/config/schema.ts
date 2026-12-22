@@ -5,8 +5,8 @@ export type KnobId = typeof KNOB_IDS[number]
 
 // ---------- touches d'une page « Bouton custom » ----------
 
-/** Types de touche. `dimmer` ne va que sur une bande latérale (molette) ; `action` et `graph` que sur une touche centrale. */
-export const TILE_KINDS = ['toggle', 'action', 'state', 'value', 'graph', 'clock', 'dimmer'] as const
+/** Types de touche. `dimmer` et `cover` ne vont que sur une bande latérale (molette) ; `action` et `graph` que sur une touche centrale. */
+export const TILE_KINDS = ['toggle', 'action', 'state', 'value', 'graph', 'clock', 'dimmer', 'cover'] as const
 export type TileKind = typeof TILE_KINDS[number]
 
 export const CLOCK_FORMATS = ['time-date', 'time', 'time-seconds', 'date'] as const
@@ -24,7 +24,9 @@ export interface ValueTile extends TileBase { kind: 'value'; entityId: string | 
 export interface GraphTile extends TileBase { kind: 'graph'; entityId: string | null; period: TileGraphPeriod; style: 'area' | 'line'; showMinMax: boolean; decimals: number }
 export interface ClockTile extends TileBase { kind: 'clock'; format: ClockFormat }
 export interface DimmerTile extends TileBase { kind: 'dimmer'; entityId: string | null }
-export type Tile = ToggleTile | ActionTile | StateTile | ValueTile | GraphTile | ClockTile | DimmerTile
+/** Store : la molette règle la position, l'appui arrête, ouvre ou ferme (`cover.toggle`). */
+export interface CoverTile extends TileBase { kind: 'cover'; entityId: string | null }
+export type Tile = ToggleTile | ActionTile | StateTile | ValueTile | GraphTile | ClockTile | DimmerTile | CoverTile
 
 /** Où un type de touche peut aller : `key` = 12 touches centrales, `strip` = 6 zones latérales (une par molette). */
 export const TILE_SLOTS: Record<TileKind, readonly ('key' | 'strip')[]> = {
@@ -35,6 +37,7 @@ export const TILE_SLOTS: Record<TileKind, readonly ('key' | 'strip')[]> = {
   graph: ['key'],
   clock: ['key', 'strip'],
   dimmer: ['strip'],
+  cover: ['strip'],
 }
 
 // ---------- pages ----------
@@ -80,6 +83,7 @@ const tile = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('clock'), format: z.enum(CLOCK_FORMATS).default('time-date'), ...tileBase }),
   z.object({ kind: z.literal('dimmer'), entityId: entity, ...tileBase }),
+  z.object({ kind: z.literal('cover'), entityId: entity, ...tileBase }),
 ])
 const tileOrNull = tile.nullable()
 const base = { name: z.string(), color: hex }

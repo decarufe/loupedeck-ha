@@ -45,6 +45,37 @@ describe('glisser-déposer et emplacements', () => {
     expect(m.puts()[0]!.body.buttons[0].strips.knobTL).toEqual({ kind: 'toggle', entityId: 'light.plug' })
   })
 
+  it('store_on_strip_becomes_cover_tile_and_links_knob', async () => {
+    const m = mockFetch(publicConfig(), { entities: [...entities(), entity('cover.store', { name: 'Store', positionable: true })] })
+    const w = await mountEditor()
+    await flushPromises()
+    await w.get('.dimmer-slot[data-knob=knobTL]').trigger('drop', drop('cover.store'))
+    await flushPromises()
+    expect(m.puts()[0]!.body.buttons[0].strips.knobTL).toEqual({ kind: 'cover', entityId: 'cover.store' })
+    expect(w.get('[data-knob-control=knobTL]').classes()).toContain('linked')
+    expect(w.text()).toContain('position ±10 %')
+  })
+
+  it('store_without_position_says_why', async () => {
+    const m = mockFetch(publicConfig(), { entities: [...entities(), entity('cover.volet', { name: 'Volet', positionable: false })] })
+    const w = await mountEditor()
+    await flushPromises()
+    await w.get('.dimmer-slot[data-knob=knobTL]').trigger('drop', drop('cover.volet'))
+    await flushPromises()
+    expect(state.error).toBe('Ce store ne règle pas sa position.')
+    expect(m.puts()).toHaveLength(0)
+  })
+
+  it('store_on_key_is_refused', async () => {
+    const m = mockFetch(publicConfig(), { entities: [...entities(), entity('cover.store', { name: 'Store', positionable: true })] })
+    const w = await mountEditor()
+    await flushPromises()
+    await w.get('.key-slot[data-key="1"]').trigger('drop', drop('cover.store'))
+    await flushPromises()
+    expect(state.error).toBe('Store ne peut pas aller sur une touche centrale.')
+    expect(m.puts()).toHaveLength(0)
+  })
+
   it('drop_valid_puts_slot', async () => {
     const m = mockFetch(publicConfig(), { entities: entities() })
     const w = await mountEditor()

@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 import {
-  DASHBOARD_LABELS, emptyDashboard, isEmptyPage, moveItem, KNOB_IDS,
+  DASHBOARD_LABELS, emptyDashboard, isEmptyPage, moveItem, KNOB_IDS, TILE_SLOTS,
   type DashboardType, type KnobId, type Tile, type TileKind,
 } from '@shared/config/schema'
 import { canPlace, type EntityInfo, type SlotKind } from '@shared/shared/placement'
@@ -174,7 +174,7 @@ export async function placeEntity(target: SlotTarget, entityId: string): Promise
 /** Crée une touche d'un type sur un emplacement (l'entité se choisit ensuite). */
 export async function placeKind(target: SlotTarget, kind: TileKind): Promise<boolean> {
   if (!fitsSlot(kind, slotType(target))) {
-    state.error = `${TILE_KIND_LABELS[kind].name} : seulement sur ${kind === 'dimmer' ? 'une bande latérale (molette)' : 'une touche centrale'}.`
+    state.error = `${TILE_KIND_LABELS[kind].name} : seulement sur ${TILE_SLOTS[kind].includes('key') ? 'une touche centrale' : 'une bande latérale (molette)'}.`
     return false
   }
   const button = state.selectedButton
@@ -361,7 +361,7 @@ export function canDropOn(source: DragSource, id: string): DropVerdict {
   const current = tileAt(t)
   if (source.type === 'kind') {
     const k = TILE_KIND_LABELS[source.kind]
-    return fitsSlot(source.kind, st) ? { ok: true, how: `Créer : ${k.name}` } : { ok: false, why: `${k.name} : seulement sur ${source.kind === 'dimmer' ? SLOT_WHERE.strip : SLOT_WHERE.key}` }
+    return fitsSlot(source.kind, st) ? { ok: true, how: `Créer : ${k.name}` } : { ok: false, why: `${k.name} : seulement sur ${TILE_SLOTS[source.kind].includes('key') ? SLOT_WHERE.key : SLOT_WHERE.strip}` }
   }
   if (source.type === 'entity') {
     const info = state.entities.find((e) => e.entityId === source.entityId)

@@ -123,6 +123,15 @@ describe('schéma de configuration', () => {
       expect(parse(d).success).toBe(false)
     })
 
+    it('store : seulement sur une bande latérale', () => {
+      const c = JSON.parse(JSON.stringify(defaultConfig()))
+      c.buttons[0].keys[0] = { kind: 'cover', entityId: 'cover.store' }
+      expect(parse(c).success).toBe(false)
+      const d = JSON.parse(JSON.stringify(defaultConfig()))
+      d.buttons[0].strips.knobTL = { kind: 'cover', entityId: 'cover.store' }
+      expect(parse(d).success).toBe(true)
+    })
+
     it('fills_tile_defaults', () => {
       const c = JSON.parse(JSON.stringify(defaultConfig()))
       c.buttons[0].keys[0] = { kind: 'value', entityId: 'sensor.temp' }

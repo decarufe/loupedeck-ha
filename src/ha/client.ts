@@ -16,7 +16,7 @@ import {
 import { Agent, fetch } from 'undici'
 import WebSocket from 'ws'
 import type { Logger } from '../log.js'
-import { isDimmable, type EntityInfo } from '../shared/placement.js'
+import { isDimmable, isPositionable, type EntityInfo } from '../shared/placement.js'
 import type { GeoPoint } from '../weather/openmeteo.js'
 import { CameraImageError, OFFLINE_MESSAGE, type Forecast, type ForecastType, type HaEntity, type HaPort, type HaStatus, type HistoryPoint } from './types.js'
 
@@ -357,6 +357,7 @@ export class HaClient implements HaPort {
         icon: attrs.icon ?? reg?.icon ?? null,
         unit: typeof attrs.unit_of_measurement === 'string' ? attrs.unit_of_measurement : null,
         deviceId: reg?.device_id ?? null,
+        ...(s.entity_id.startsWith('cover.') ? { positionable: isPositionable(attrs) } : {}),
       }
     })
   }
