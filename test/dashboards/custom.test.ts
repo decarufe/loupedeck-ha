@@ -202,6 +202,84 @@ describe('page Bouton custom : Interrupteur et Gradateur', () => {
   })
 })
 
+describe('page Bouton custom : Store', () => {
+  let ha: FakeHa
+  let actions: Actions
+  const none = Object.fromEntries(KNOB_IDS.map(k => [k, null])) as Record<KnobId, Tile | null>
+  const storeCfg = (): CustomDashboard => ({
+    type: 'custom', name: 'Bureau', color: '#26A69A', keys: [],
+    strips: { ...none, knobTL: { kind: 'cover', entityId: 'cover.store' } },
+  })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    ha = new FakeHa()
+    ha.setEntity('cover.store', 'open', { friendly_name: 'Store', current_position: 60, supported_features: 15 })
+    actions = new Actions({ ha, feedback: () => {} })
+  })
+  afterEach(() => {
+    actions.dispose()
+    vi.useRealTimers()
+  })
+
+  const make = () => createCustomDashboard(storeCfg(), { ha, actions, requestRender: vi.fn() })
+  const left = (d = make()) => (d.view() as GridView).left[0]
+  const set = (state: string, attrs: Record<string, unknown>) =>
+    ha.setEntity('cover.store', state, { friendly_name: 'Store', supported_features: 15, ...attrs })
+
+  it('position partielle : pourcentage et barre', () => {
+    expect(left()).toMatchObject({ label: 'Store', state: 'on', valueText: '60 %', level: 0.6, icon: 'mdi:roller-shade' })
+  })
+  it('ouvert, fermé', () => {
+    set('open', { current_position: 100 })
+    expect(left()).toMatchObject({ state: 'on', valueText: 'Ouvert', level: 1 })
+    set('closed', { current_position: 0 })
+    expect(left()).toMatchObject({ state: 'off', valueText: 'Fermé', level: 0, icon: 'mdi:roller-shade-closed' })
+  })
+  it('en mouvement : Ouverture… / Fermeture…', () => {
+    set('opening', { current_position: 30 })
+    expect(left()).toMatchObject({ valueText: 'Ouverture…', level: 0.3 })
+    set('closing', { current_position: 30 })
+    expect(left()).toMatchObject({ valueText: 'Fermeture…', level: 0.3 })
+  })
+  it('sans current_position : position déduite de l’état', () => {
+    set('open', {})
+    expect(left()).toMatchObject({ valueText: 'Ouvert', level: 1 })
+    set('closed', {})
+    expect(left()).toMatchObject({ valueText: 'Fermé', level: 0 })
+  })
+  it('molette : ±10 % par cran, bornée à 100', () => {
+    const d = make()
+    d.handle({ type: 'knobTurn', knob: 'knobTL', delta: 1 })
+    vi.advanceTimersByTime(1500)
+    d.handle({ type: 'knobTurn', knob: 'knobTL', delta: -2 })
+    vi.advanceTimersByTime(1500)
+    set('open', { current_position: 100 })
+    d.handle({ type: 'knobTurn', knob: 'knobTL', delta: 1 })
+    vi.advanceTimersByTime(1500)
+    expect(ha.calls.map(c => [c.domain, c.service, c.data])).toEqual([
+      ['cover', 'set_cover_position', { position: 70 }],
+      ['cover', 'set_cover_position', { position: 40 }],
+      ['cover', 'set_cover_position', { position: 100 }],
+    ])
+  })
+  it('molette : crans rapides cumulés via la valeur locale', () => {
+    const d = make()
+    d.handle({ type: 'knobTurn', knob: 'knobTL', delta: 1 })
+    d.handle({ type: 'knobTurn', knob: 'knobTL', delta: 1 })
+    expect(actions.overlay('cover.store').positionPct).toBe(80)
+    expect(left(d)).toMatchObject({ valueText: '80 %', level: 0.8 })
+  })
+  it('appui molette et zone : cover.toggle', () => {
+    const d = make()
+    d.handle({ type: 'knobPress', knob: 'knobTL' })
+    d.handle({ type: 'tap', target: { kind: 'strip', side: 'left', zone: 0 } })
+    expect(ha.calls.map(c => [c.domain, c.service, (c.target as any).entity_id])).toEqual([
+      ['cover', 'toggle', 'cover.store'], ['cover', 'toggle', 'cover.store'],
+    ])
+  })
+})
+
 describe('page Bouton custom : autres types de touche', () => {
   let ha: FakeHa
   let actions: Actions

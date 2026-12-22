@@ -9,18 +9,26 @@ import { EMPTY_TILE, type TileView } from '../views.js'
 import { isUnavailableState, type Dashboard, type DashboardDeps } from './types.js'
 
 export const DIM_STEP_PCT = 5
+export const COVER_STEP_PCT = 10
 const KEY_COUNT = 12
 const PERIOD_H = { '1h': 1, '6h': 6, '24h': 24 } as const
 const SPARK_POINTS = 48
 const EMPTY_MESSAGE: TileView = { ...EMPTY_TILE, label: 'Page vide : configurez-la dans l’éditeur' }
 
 const KIND_NAMES: Record<Tile['kind'], string> = {
-  toggle: 'Interrupteur', action: 'Action', state: 'État', value: 'Valeur', graph: 'Graphique', clock: 'Date et heure', dimmer: 'Gradateur',
+  toggle: 'Interrupteur', action: 'Action', state: 'État', value: 'Valeur', graph: 'Graphique', clock: 'Date et heure', dimmer: 'Gradateur', cover: 'Store',
 }
 
 function haPct(attributes: Record<string, any>): number {
   const b = attributes.brightness
   return typeof b === 'number' ? Math.round(b / 255 * 100) : 0
+}
+
+/** Position d'un store (0 = fermé, 100 = ouvert) ; sans `current_position`, déduite de l'état. */
+function coverPct(e: HaEntity | undefined): number {
+  const p = e?.attributes.current_position
+  if (typeof p === 'number') return Math.min(100, Math.max(0, Math.round(p)))
+  return e?.state === 'open' ? 100 : 0
 }
 
 /** Valeurs régulièrement espacées dans le temps (dernière valeur connue à chaque pas), pour la courbe d'une touche. */
@@ -46,7 +54,7 @@ function defaultStateIcon(e: HaEntity | undefined, on: boolean): string {
   }
 }
 
-/** Page « Bouton custom » : 12 touches et 6 zones latérales, chacune d'un des 7 types de touche. */
+/** Page « Bouton custom » : 12 touches et 6 zones latérales, chacune d'un des 8 types de touche. */
 export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, now: () => number = Date.now): Dashboard {
   let unsubs: (() => void)[] = []
   let clockTimer: ReturnType<typeof setInterval> | null = null
@@ -93,6 +101,15 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
         const pct = d.actions.overlay(tile.entityId!).brightnessPct ?? haPct(e.attributes)
         return { ...base, label: name, icon, state: 'on', valueText: formatPct(pct), level: pct / 100 }
       }
+      case 'cover': {
+        const held = d.actions.overlay(tile.entityId!).positionPct
+        const pct = held ?? coverPct(e)
+        const moving = held === undefined && (e.state === 'opening' || e.state === 'closing')
+        const valueText = moving ? (e.state === 'opening' ? 'Ouverture…' : 'Fermeture…')
+          : pct >= 100 ? 'Ouvert' : pct <= 0 ? 'Fermé' : formatPct(pct)
+        const icon = configuredIcon ?? (pct > 0 ? 'mdi:roller-shade' : 'mdi:roller-shade-closed')
+        return { ...base, label: name, icon, state: pct > 0 ? 'on' : 'off', valueText, level: pct / 100 }
+      }
       case 'action': {
         const scene = tile.entityId!.startsWith('scene.')
         return {
@@ -131,7 +148,7 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
 
   function run(tile: Tile | null): void {
     if (!tile || tile.kind === 'clock' || !tile.entityId) return
-    if (tile.kind === 'toggle' || tile.kind === 'dimmer') d.actions.toggle(tile.entityId)
+    if (tile.kind === 'toggle' || tile.kind === 'dimmer' || tile.kind === 'cover') d.actions.toggle(tile.entityId)
     else if (tile.kind === 'action') d.actions.run(tile.entityId)
   }
 
@@ -167,11 +184,16 @@ export function createCustomDashboard(cfg: CustomDashboard, d: DashboardDeps, no
           return
         case 'knobPress': {
           const tile = stripTile(e.knob as KnobId)
-          if (tile?.kind === 'toggle' || tile?.kind === 'dimmer') run(tile)
+          if (tile?.kind === 'toggle' || tile?.kind === 'dimmer' || tile?.kind === 'cover') run(tile)
           return
         }
         case 'knobTurn': {
           const tile = stripTile(e.knob as KnobId)
+          if (tile?.kind === 'cover' && tile.entityId) {
+            const current = d.actions.overlay(tile.entityId).positionPct ?? coverPct(d.ha.entities()[tile.entityId])
+            d.actions.setCoverPosition(tile.entityId, current + e.delta * COVER_STEP_PCT)
+            return
+          }
           if (tile?.kind !== 'dimmer' || !tile.entityId) return
           const current = d.actions.overlay(tile.entityId).brightnessPct
             ?? haPct(d.ha.entities()[tile.entityId]?.attributes ?? {})
